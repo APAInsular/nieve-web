@@ -1,7 +1,7 @@
 /*!
- * nieve-web v1.0.0 · Nieve de Navidad para cualquier web, en un solo archivo y sin dependencias.
+ * nieve-web v1.1.0 · Nieve de Navidad para cualquier web, en un solo archivo y sin dependencias.
  * © 2026 Platita Software (https://platita.es) · Licencia MIT · Hecho con ayuda de Claude (Anthropic)
- * https://github.com/APAInsular/nieve-web
+ * https://platita.es/herramientas/nieve/ · https://github.com/APAInsular/nieve-web
  *
  * Uso:
  *   <script src="nieve.js" defer></script>
@@ -15,60 +15,72 @@
  *   data-boton-poner="Poner nieve"
  *   data-lado="izquierda"       Esquina del botón: izquierda o derecha.
  *   data-capa="30"              z-index del lienzo (el botón va uno por encima).
+ *   data-recordar="no"          No guardar en el navegador si el visitante la quita.
+ *   data-manual                 No empezar sola: se arranca con NieveWeb.iniciar({ ... }).
+ *
+ * API (desde la 1.1.0):
+ *   var nieve = NieveWeb.iniciar({ color: '#6cc0f5', copos: 50, lado: 'derecha' });  // mismas opciones, sin «data-»
+ *   nieve.destruir();                                                                // la quita del todo
+ *   NieveWeb.version                                                                 // '1.1.0'
  */
 (function () {
   'use strict';
 
-  var script = document.currentScript;
-  var opc = (script && script.dataset) || {};
+  var VERSION = '1.1.0';
   var CLAVE = 'nieve-web';
+  var script = document.currentScript;
+  var actual = null;
 
-  // Nada de nieve si el sistema pide «reducir movimiento»
-  var sinMovimiento = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  if (sinMovimiento.matches) return;
+  function sinMovimiento() {
+    return window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  }
 
-  // ¿Toca nieve hoy?
   function fecha(texto, finDelDia) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto || '');
     if (!m) return null;
     return finDelDia ? new Date(+m[1], m[2] - 1, +m[3], 23, 59, 59) : new Date(+m[1], m[2] - 1, +m[3]);
   }
-  var hoy = new Date();
-  var desde = fecha(opc.desde, false);
-  var hasta = fecha(opc.hasta, true);
-  var toca;
-  if (desde || hasta) {
-    toca = (!desde || hoy >= desde) && (!hasta || hoy <= hasta);
-  } else {
-    toca = hoy.getMonth() === 11 || (hoy.getMonth() === 0 && hoy.getDate() <= 6);
-  }
-  if (!toca) return;
 
-  // Color: hex del usuario o blanco por defecto (con un contorno para que se vea en fondos claros)
+  // ¿Toca nieve hoy? Sin fechas: del 1 de diciembre al 6 de enero de cada año
+  function toca(opc) {
+    var hoy = new Date();
+    var desde = fecha(opc.desde, false);
+    var hasta = fecha(opc.hasta, true);
+    if (desde || hasta) return (!desde || hoy >= desde) && (!hasta || hoy <= hasta);
+    return hoy.getMonth() === 11 || (hoy.getMonth() === 0 && hoy.getDate() <= 6);
+  }
+
   function rgb(hex) {
-    var h = (hex || '').replace('#', '');
+    var h = String(hex || '').replace('#', '');
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
     if (!/^[0-9a-f]{6}$/i.test(h)) return null;
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(',');
   }
-  var color = rgb(opc.color);
-  var blanco = !color;
-  if (blanco) color = '255,255,255';
 
-  var maxCopos = Math.min(200, Math.max(10, parseInt(opc.copos, 10) || 70));
-  var capa = parseInt(opc.capa, 10) || 30;
-  var conBoton = opc.boton !== 'no';
-  var textoQuitar = opc.boton && opc.boton !== 'no' ? opc.boton : 'Quitar nieve';
-  var textoPoner = opc.botonPoner || 'Poner nieve';
-  var derecha = opc.lado === 'derecha';
+  /** Arranca la nieve con las opciones dadas. Devuelve { destruir } o null si hoy no toca. */
+  function iniciar(opc) {
+    opc = opc || {};
+    if (actual) actual.destruir();
 
-  function iniciar() {
-    // Lienzo fijo que no recibe clics y que los lectores de pantalla ignoran
+    var movimiento = sinMovimiento();
+    if ((movimiento && movimiento.matches) || !toca(opc) || !document.body) return null;
+
+    var color = rgb(opc.color);
+    var blanco = !color;
+    if (blanco) color = '255,255,255';
+    var maxCopos = Math.min(200, Math.max(10, parseInt(opc.copos, 10) || 70));
+    var capa = parseInt(opc.capa, 10) || 30;
+    var conBoton = opc.boton !== 'no' && opc.boton !== false;
+    var textoQuitar = typeof opc.boton === 'string' && opc.boton !== 'no' ? opc.boton : 'Quitar nieve';
+    var textoPoner = opc.botonPoner || 'Poner nieve';
+    var derecha = opc.lado === 'derecha';
+    var recordar = opc.recordar !== 'no' && opc.recordar !== false;
+
+    // Lienzo fijo que no recibe clics y que los lectores de pantalla ignoran (estilos por CSSOM: válidos con CSP)
     var lienzo = document.createElement('canvas');
     lienzo.setAttribute('aria-hidden', 'true');
     var s = lienzo.style;
     s.position = 'fixed';
-    s.inset = '0';
     s.top = s.left = '0';
     s.width = '100%';
     s.height = '100%';
@@ -76,7 +88,10 @@
     s.zIndex = String(capa);
     document.body.appendChild(lienzo);
     var ctx = lienzo.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      lienzo.remove();
+      return null;
+    }
 
     var boton = null;
     if (conBoton) {
@@ -104,9 +119,11 @@
     var alto = 0;
     var marco = 0;
     var activa = true;
-    try {
-      activa = localStorage.getItem(CLAVE) !== 'no';
-    } catch (e) {}
+    if (recordar) {
+      try {
+        activa = localStorage.getItem(CLAVE) !== 'no';
+      } catch (e) {}
+    }
 
     // Tres de cada diez son copos de seis brazos (más grandes y más lentos); el resto, puntos de nieve
     function nuevo(arriba) {
@@ -211,35 +228,57 @@
       }
     }
 
-    medir();
-    aplicar();
-
-    if (boton) {
-      boton.addEventListener('click', function () {
-        activa = !activa;
+    function alPulsar() {
+      activa = !activa;
+      if (recordar) {
         try {
           localStorage.setItem(CLAVE, activa ? 'si' : 'no');
         } catch (e) {}
-        aplicar();
-      });
+      }
+      aplicar();
     }
-    window.addEventListener('resize', medir, { passive: true });
     // Se para cuando la pestaña no está a la vista (no gasta batería ni CPU)
-    document.addEventListener('visibilitychange', function () {
+    function alCambiarVisibilidad() {
       if (document.hidden) parar();
       else seguir();
-    });
-    // Si el visitante activa «reducir movimiento» con la página abierta, se quita todo
-    if (sinMovimiento.addEventListener) {
-      sinMovimiento.addEventListener('change', function (e) {
-        if (!e.matches) return;
-        activa = false;
-        aplicar();
-        if (boton) boton.remove();
-      });
     }
+    // Si el visitante activa «reducir movimiento» con la página abierta, se quita todo
+    function alCambiarMovimiento(e) {
+      if (e.matches) instancia.destruir();
+    }
+
+    var instancia = {
+      destruir: function () {
+        parar();
+        window.removeEventListener('resize', medir);
+        document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+        if (movimiento && movimiento.removeEventListener) movimiento.removeEventListener('change', alCambiarMovimiento);
+        lienzo.remove();
+        if (boton) boton.remove();
+        if (actual === instancia) actual = null;
+      },
+    };
+
+    medir();
+    aplicar();
+    if (boton) boton.addEventListener('click', alPulsar);
+    window.addEventListener('resize', medir, { passive: true });
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    if (movimiento && movimiento.addEventListener) movimiento.addEventListener('change', alCambiarMovimiento);
+
+    actual = instancia;
+    return instancia;
   }
 
-  if (document.body) iniciar();
-  else document.addEventListener('DOMContentLoaded', iniciar);
+  window.NieveWeb = { version: VERSION, iniciar: iniciar };
+
+  // Arranque automático con las opciones data-… de la etiqueta <script>, salvo con data-manual
+  var datos = (script && script.dataset) || {};
+  if (!('manual' in datos)) {
+    var arrancar = function () {
+      iniciar(datos);
+    };
+    if (document.body) arrancar();
+    else document.addEventListener('DOMContentLoaded', arrancar);
+  }
 })();

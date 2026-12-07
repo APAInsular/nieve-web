@@ -2,7 +2,9 @@
 
 Nieve de Navidad para cualquier web en **un solo archivo de JavaScript**: sin dependencias, sin plugins y sin cargar nada de terceros.
 
-**Demo:** https://apainsular.github.io/nieve-web/
+**Demo y configurador:** [platita.es/herramientas/nieve](https://platita.es/herramientas/nieve/?utm_source=github&utm_medium=referral&utm_campaign=nieve-web): elige el color, los copos y el botón, míralo en vivo y copia el código.
+
+**Versión actual:** 1.1.0 · [Descargar nieve.js](https://github.com/APAInsular/nieve-web/releases/latest/download/nieve.js) · [Cambios](CHANGELOG.md)
 
 - **Ligera:** unos 8 KB (3 KB comprimido), un único `<canvas>` y pocos copos (unos 25 en el móvil, 70 como mucho en pantallas grandes).
 - **No molesta:** los copos no tapan los clics y la animación se para cuando la pestaña no está a la vista.
@@ -12,7 +14,7 @@ Nieve de Navidad para cualquier web en **un solo archivo de JavaScript**: sin de
 
 ## Cómo ponerla
 
-1. Descarga [`nieve.js`](nieve.js) y súbelo a tu web (por ejemplo, a la raíz).
+1. Descarga [`nieve.js`](https://github.com/APAInsular/nieve-web/releases/latest/download/nieve.js) (última versión) y súbelo a tu web (por ejemplo, a la raíz).
 2. Añade esta línea antes de `</body>`:
 
 ```html
@@ -35,6 +37,8 @@ Todas son opcionales y van en la propia etiqueta `<script>`:
 | `data-boton-poner` | `Poner nieve` | Texto del botón cuando la nieve está quitada. |
 | `data-lado` | `izquierda` | Esquina del botón: `izquierda` o `derecha`. |
 | `data-capa` | `30` | `z-index` del lienzo (el botón va uno por encima). Súbelo si la nieve queda debajo de algo. |
+| `data-recordar` | sí | Con `data-recordar="no"` no se guarda en el navegador si el visitante la quita. |
+| `data-manual` | — | Carga el archivo sin que empiece a nevar, para arrancarla con la API. |
 
 Ejemplo con el azul de tu marca, el botón a la derecha y hasta Reyes:
 
@@ -47,6 +51,25 @@ En inglés:
 ```html
 <script src="/nieve.js" data-boton="Stop snow" data-boton-poner="Let it snow" defer></script>
 ```
+
+## API
+
+Desde la versión 1.1.0 también se puede manejar desde tu propio código. Las opciones son las mismas, sin el `data-`
+(y `botonPoner` en vez de `data-boton-poner`):
+
+```html
+<script src="/nieve.js" data-manual defer></script>
+<script>
+  addEventListener('DOMContentLoaded', function () {
+    var nieve = NieveWeb.iniciar({ color: '#6cc0f5', copos: 40, lado: 'derecha' });
+    // Más tarde, para quitarla del todo:
+    // nieve.destruir();
+  });
+</script>
+```
+
+`NieveWeb.iniciar()` devuelve `null` si hoy no toca nieve (fuera de las fechas) o si el visitante tiene activado
+«reducir movimiento». Llamarla otra vez sustituye la nieve anterior. `NieveWeb.version` dice qué versión está cargada.
 
 ## En WordPress
 
@@ -67,7 +90,7 @@ add_action('wp_enqueue_scripts', function () {
 });
 ```
 
-(En ese caso las opciones no se pueden poner con `data-…`: la nieve sale con los valores por defecto.)
+(Con `wp_enqueue_script` no se pueden poner `data-…`: la nieve sale con los valores por defecto. Para cambiarlos, añade `data-manual` con un plugin de fragmentos y usa la [API](#api).)
 
 ## En Shopify, Wix y otras plataformas
 
@@ -78,6 +101,16 @@ Sube `nieve.js` como archivo del tema o de la web y añade la etiqueta `<script>
 - **Quítala de las páginas de pago y del carrito.** Ahí lo importante es que el cliente termine la compra.
 - **Pocos copos, mejor que muchos.** Si la web ya tiene mucho movimiento, baja `data-copos` a 30 o 40.
 - **Pruébala en el móvil.** Si el botón tapa otro botón flotante (WhatsApp, chat…), cámbialo de lado con `data-lado`.
+
+## Versiones
+
+Seguimos el [versionado semántico](https://semver.org/lang/es/): **1.1.1** corrige fallos, **1.2.0** añade cosas sin
+romper nada y **2.0.0** cambiaría algo que te obligaría a tocar tu código. Cada versión está en
+[Releases](https://github.com/APAInsular/nieve-web/releases) con su `nieve.js` y sus notas, y todos los cambios en el
+[CHANGELOG](CHANGELOG.md). La versión cargada aparece en la primera línea del archivo y en `NieveWeb.version`.
+
+Si quieres fijar una versión concreta, descarga el `nieve.js` de esa versión en Releases y súbelo a tu web: no cambiará
+aunque saquemos otra.
 
 ## Licencia
 

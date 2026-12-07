@@ -1,0 +1,29 @@
+# Al subir una etiqueta vX.Y.Z: comprueba que la versión coincide en todos los archivos y crea la versión en
+# GitHub (Releases) con nieve.js adjunto y las notas del CHANGELOG.
+name: Publicar versión
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Comprobar versión
+        run: node --check nieve.js && node scripts/comprobar-version.mjs "$GITHUB_REF_NAME"
+      - name: Notas de la versión
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {dentro=1; next} /^## \[/ {dentro=0} dentro' CHANGELOG.md > notas.md
+      - name: Crear la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" nieve.js --title "nieve-web $GITHUB_REF_NAME" --notes-file notas.md --verify-tag

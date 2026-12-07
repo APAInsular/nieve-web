@@ -1,0 +1,15 @@
+{
+  "name": "nieve-web",
+  "version": "1.1.0",
+  "description": "Nieve de Navidad para cualquier web en un solo archivo JS: ligera, accesible y que se apaga sola.",
+  "main": "nieve.js",
+  "files": ["nieve.js"],
+  "scripts": {
+    "comprobar": "node --check nieve.js && node scripts/comprobar-version.mjs"
+  },
+  "keywords": ["nieve", "snow", "navidad", "christmas", "canvas", "wordpress"],
+  "homepage": "https://platita.es/herramientas/nieve/",
+  "repository": { "type": "git", "url": "git+https://github.com/APAInsular/nieve-web.git" },
+  "author": "Platita Software (https://platita.es)",
+  "license": "MIT"
+}
